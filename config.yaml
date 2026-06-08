@@ -1,0 +1,48 @@
+project:
+  name: standard-assistant
+  description: Phase 1A RAG Agent for 3GPP TS 23.501
+
+paths:
+  raw_docs_dir: data/raw
+  processed_dir: data/processed
+  chroma_dir: storage/chroma
+  prompts_dir: prompts
+
+knowledge_base:
+  collection_name: ts_5gs_phase_1a
+  default_document_title: "3GPP 5G System standard document"
+  release: "unknown"
+  version: "unknown"
+  supported_extensions:
+    - .docx
+    - .pdf
+    - .txt
+    - .md
+
+runtime:
+  # api or local
+  provider: api
+  # api or local. Use local embeddings when your LLM API does not provide embeddings.
+  embedding_provider: api
+  top_k: 6
+  min_context_chars: 300
+
+api:
+  # OpenAI-compatible API. Examples:
+  #   https://api.openai.com/v1
+  #   http://localhost:8000/v1
+  base_url: https://api.openai.com/v1
+  llm_model: gpt-5-nano
+  embedding_model: text-embedding-3-small
+
+local:
+  # Ollama model names are examples. Pull them before using:
+  #   ollama pull qwen2.5:7b
+  #   ollama pull nomic-embed-text
+  llm_model: qwen2.5:7b
+  embedding_model: sentence-transformers/all-MiniLM-L6-v2
+  llm_base_url: http://localhost:11434
+
+chunking:
+  chunk_size_chars: 1800
+  chunk_overlap_chars: 250

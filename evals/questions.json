@@ -1,0 +1,32 @@
+[
+  {
+    "id": "q001",
+    "question": "AMF 是什么？",
+    "expected_type": "definition"
+  },
+  {
+    "id": "q002",
+    "question": "AMF 和 SMF 的关系是什么？",
+    "expected_type": "architecture"
+  },
+  {
+    "id": "q003",
+    "question": "NSSF 在哪个章节被描述？",
+    "expected_type": "section_lookup"
+  },
+  {
+    "id": "q004",
+    "question": "AMF 和 AUSF 的区别是什么？",
+    "expected_type": "comparison"
+  },
+  {
+    "id": "q005",
+    "question": "UE 注册流程的详细信令步骤是什么？",
+    "expected_type": "procedure"
+  },
+  {
+    "id": "q006",
+    "question": "TS 23.502 中 UE 注册流程的主要步骤是什么？",
+    "expected_type": "procedure"
+  }
+]
