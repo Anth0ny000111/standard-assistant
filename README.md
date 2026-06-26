@@ -544,6 +544,104 @@ embedding 默认使用 sentence-transformers 模型，首次运行会下载模�
 
 这些内容可以作为阶段 1B / 阶段 2 扩展。
 
+## 11.1 Phase 1 当前更新：Agent / LLM Harness 与检索优化
+
+当前版本已经从阶段 1A 的“轻量 RAG Demo”推进到 Phase 1 的工程化版本。核心变化不是引入复杂多 Agent，而是先把 Agent / LLM 运行过程收束到一个可复用、可观测的 runtime harness 中，并同步增强检索链路。
+
+### Agent / LLM Runtime Harness
+
+新增文件：
+
+```text
+src/standard_assistant/harness.py
+```
+
+`AssistantHarness` 是当前 Agent 的统一运行外壳，负责：
+
+- 构建 LLM Provider、Embedding Provider 和 Chroma Retriever；
+- 统一编排 `classify → route_documents → retrieve → verify_context → generate_answer`；
+- 记录每个节点的输入摘要、输出摘要、耗时、状态和错误；
+- 记录 LLM 调用信息，包括 provider、model、system/user prompt 字符数、response 字符数和耗时；
+- 为 CLI、Streamlit、eval runner 提供同一套运行入口，避免多个入口各自拼装流程。
+
+当前保留两个主要入口：
+
+```python
+AssistantHarness.retrieve(question)
+AssistantHarness.run(question, history=None)
+```
+
+二者区别：
+
+- `retrieve()` 只执行分类、文档路由和检索，不调用 LLM，适合调试检索、评测召回和 UI 预览依据；
+- `run()` 执行完整 Agent / LLM 问答链路，返回最终答案、检索片段、warning、trace 和 LLM call 记录。
+
+`StandardAssistantAgent` 现在是 `AssistantHarness` 的薄封装，旧的 `agent.ask(...)` 用法仍然可用。
+
+### CLI Trace
+
+命令行问答新增 `--trace` 参数：
+
+```bash
+python -m standard_assistant.main ask "AMF 是什么？" --trace
+```
+
+输出中会额外包含：
+
+- run id；
+- provider 和 model；
+- 每个 harness step 的耗时；
+- 检索 query 和命中的 chunk 摘要；
+- LLM prompt / response 字符数；
+- 运行错误信息。
+
+这使得一次回答可以被还原成一条清晰的运行轨迹，便于定位问题发生在分类、路由、检索、上下文校验还是 LLM 生成阶段。
+
+### Phase 1 RAG 检索优化
+
+当前检索链路也做了 Phase 1 优化：
+
+- `chunker.py` 从按页字符切分升级为章节感知切分；
+- chunk metadata 新增 `page_start`、`page_end`、`section_index` 等字段；
+- `retriever_node.py` 会为标准号和章节号生成检索别名，例如 `TS 23.501`、`TS_23_501`、`23501`、`section 6.2.1`；
+- `retriever.py` 会先 over-fetch，再结合章节号、NF 缩写和元数据进行轻量重排；
+- `indexer.py` 在重新入库同一个源文件前会删除旧 chunk，避免新旧切分策略混在同一个 Chroma collection 中。
+
+由于 chunk id 和切分策略已经变化，升级后建议重新入库：
+
+```bash
+python -m standard_assistant.main ingest
+```
+
+如果使用 PowerShell 且源码包无法找到，可以先设置：
+
+```powershell
+$env:PYTHONPATH="src"
+python -m standard_assistant.main ingest
+```
+
+### Eval Runner
+
+原本容易被误解为 runtime harness 的评测脚本已明确为 eval runner：
+
+```text
+scripts/eval_runner.py
+```
+
+运行分类和路由基线：
+
+```bash
+python scripts/eval_runner.py --skip-retrieval
+```
+
+运行包含检索的评测：
+
+```bash
+python scripts/eval_runner.py
+```
+
+`eval_runner.py` 会复用 `AssistantHarness.retrieve()`，因此评测时使用的分类、路由和检索路径与实际 Agent 运行路径一致。
+
 ## 12. 后续演进路线
 
 ### 阶段 1B：增强 RAG
