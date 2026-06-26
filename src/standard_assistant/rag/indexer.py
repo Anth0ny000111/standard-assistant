@@ -20,6 +20,14 @@ def index_chunks(
     if not chunks:
         return 0
 
+    source_files = {
+        str(chunk.metadata.get("source_file"))
+        for chunk in chunks
+        if chunk.metadata.get("source_file")
+    }
+    for source_file in source_files:
+        collection.delete(where={"source_file": source_file})
+
     batch_size = 64
     for start in range(0, len(chunks), batch_size):
         batch = chunks[start : start + batch_size]

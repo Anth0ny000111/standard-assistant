@@ -80,10 +80,11 @@ def ingest(config_path: str) -> None:
     ingest_with_config(config)
 
 
-def ask(config_path: str, question: str) -> None:
+def ask(config_path: str, question: str, show_trace: bool = False) -> None:
     config = load_config(config_path)
     agent = StandardAssistantAgent(config)
-    result = agent.ask(question)
+    run = agent.run(question)
+    result = run.result
 
     print(f"Question type: {result.question_type.value}")
     print(f"Document scope: {result.document_scope.mode}")
@@ -97,6 +98,31 @@ def ask(config_path: str, question: str) -> None:
         print("Warnings:")
         for warning in result.warnings:
             print(f"- {warning}")
+    if show_trace:
+        print()
+        print("Harness trace:")
+        print(f"Run id: {run.metadata.get('run_id')}")
+        print(f"Provider: {run.metadata.get('provider')}")
+        print(f"Model: {run.metadata.get('model')}")
+        for step in run.trace:
+            print(f"- {step.name}: {step.duration_ms} ms [{step.status}]")
+            print(f"  inputs: {step.inputs}")
+            print(f"  outputs: {step.outputs}")
+            if step.error:
+                print(f"  error: {step.error}")
+        if run.llm_calls:
+            print("LLM calls:")
+            for call in run.llm_calls:
+                print(
+                    "- "
+                    f"{call.provider}/{call.model}: "
+                    f"system={call.system_prompt_chars} chars, "
+                    f"user={call.user_prompt_chars} chars, "
+                    f"response={call.response_chars} chars, "
+                    f"{call.duration_ms} ms"
+                )
+                if call.error:
+                    print(f"  error: {call.error}")
 
 
 def main() -> None:
@@ -108,12 +134,13 @@ def main() -> None:
 
     ask_parser = subparsers.add_parser("ask", help="Ask a TS 23.501 question")
     ask_parser.add_argument("question", help="Question text")
+    ask_parser.add_argument("--trace", action="store_true", help="Print harness trace")
 
     args = parser.parse_args()
     if args.command == "ingest":
         ingest(args.config)
     elif args.command == "ask":
-        ask(args.config, args.question)
+        ask(args.config, args.question, show_trace=args.trace)
 
 
 if __name__ == "__main__":

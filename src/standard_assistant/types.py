@@ -1,4 +1,4 @@
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from enum import Enum
 
 
@@ -46,3 +46,41 @@ class AgentResult:
     answer: str
     retrieved_chunks: list[RetrievedChunk]
     warnings: list[str]
+
+
+@dataclass(frozen=True)
+class HarnessStep:
+    name: str
+    inputs: dict
+    outputs: dict
+    duration_ms: float
+    status: str = "ok"
+    error: str | None = None
+
+
+@dataclass(frozen=True)
+class HarnessLLMCall:
+    provider: str
+    model: str
+    system_prompt_chars: int
+    user_prompt_chars: int
+    response_chars: int
+    duration_ms: float
+    error: str | None = None
+
+
+@dataclass(frozen=True)
+class HarnessRetrieval:
+    question_type: QuestionType
+    document_scope: DocumentScope
+    query: str
+    chunks: list[RetrievedChunk]
+    trace: list[HarnessStep]
+
+
+@dataclass(frozen=True)
+class HarnessRun:
+    result: AgentResult
+    trace: list[HarnessStep]
+    llm_calls: list[HarnessLLMCall] = field(default_factory=list)
+    metadata: dict = field(default_factory=dict)
